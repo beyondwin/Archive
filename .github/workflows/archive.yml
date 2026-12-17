@@ -92,8 +92,8 @@ jobs:
                   elif target.relative_to(root).as_posix() not in tracked:
                       errors.append(f"{name}: link target is not tracked: {href}")
 
-          # Every table row in the history index ends with one commit reference.
-          # It must exist in this branch; a tag row must match its commit.
+          # The history index has two kinds of tables. Every row must match its
+          # header and end with a commit that exists in this branch.
           def git(*args):
               result = subprocess.run(["git", *args], text=True,
                                       stdout=subprocess.PIPE,
@@ -101,37 +101,55 @@ jobs:
               return result.stdout.strip() if result.returncode == 0 else None
 
           index = "docs/history.md"
-          ref_re = re.compile(r"`(([0-9a-f]{8,40})(?:\^?:[^\s`]*)?)`")
+          headers = {("What", "Active in 2026", "Snapshot"): "snapshot",
+                     ("Tag", "Commit"): "tag"}
+          snapshot_re = re.compile(r"`(([0-9a-f]{8,40})\^?:[^\s`]*)`")
+          commit_re = re.compile(r"`(([0-9a-f]{8,40}))`")
           tag_re = re.compile(r"`(agentlens-v[0-9.]+)`")
-          snapshots = tags = 0
+          counts = {"snapshot": 0, "tag": 0}
+          header = None
+          fenced = False
           lines = (root / index).read_text(encoding="utf-8").splitlines()
           for number, line in enumerate(lines, 1):
-              # Skip prose, separators, and the header above each separator.
-              if (not line.startswith("|") or line.startswith("| ---")
-                      or "".join(lines[number:number + 1]).startswith("| ---")):
+              line = line.strip()
+              if line.startswith("```"):
+                  fenced = not fenced
+              if fenced or "|" not in line:
+                  header = None
                   continue
               where = f"{index}:{number}"
-              cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-              ref = ref_re.fullmatch(cells[-1])
+              cells = tuple(cell.strip() for cell in line.strip("|").split("|"))
+              if cells in headers:
+                  header = cells
+                  continue
+              if header and all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+                  continue
+              if not header or len(cells) != len(header):
+                  errors.append(f"{where}: row does not match a known table header")
+                  continue
+              kind = headers[header]
+              ref = (commit_re if kind == "tag" else snapshot_re).fullmatch(cells[-1])
               tag = tag_re.fullmatch(cells[0])
-              if not ref or bool(tag) == (":" in ref[1]):
-                  errors.append(f"{where}: row needs one valid reference: {cells[-1]}")
-              elif git("rev-parse", "--verify", "--quiet", ref[1]) is None:
-                  errors.append(f"{where}: reference not found: {ref[1]}")
+              if not ref or (kind == "tag" and not tag):
+                  errors.append(f"{where}: invalid {kind} row: {line}")
+              elif git("cat-file", "-t", ref[2]) != "commit":
+                  errors.append(f"{where}: commit not found: {ref[2]}")
               elif git("merge-base", "--is-ancestor", ref[2], "HEAD") is None:
                   errors.append(f"{where}: commit is not in this branch: {ref[2]}")
-              elif tag and (git("rev-parse", "--verify", "--quiet",
-                                f"refs/tags/{tag[1]}^{{commit}}")
-                            != git("rev-parse", f"{ref[2]}^{{commit}}")):
+              elif git("cat-file", "-e", ref[1]) is None:
+                  errors.append(f"{where}: snapshot not found: {ref[1]}")
+              elif kind == "tag" and (
+                      git("rev-parse", "--verify", f"refs/tags/{tag[1]}^{{commit}}")
+                      != git("rev-parse", "--verify", ref[2])):
                   errors.append(f"{where}: tag is missing or has moved: {tag[1]}")
-              elif tag:
-                  tags += 1
               else:
-                  snapshots += 1
-          if not errors and not (snapshots and tags):
-              errors.append(f"{index}: snapshot or tag table is missing")
+                  counts[kind] += 1
+          for kind, count in counts.items():
+              if not errors and not count:
+                  errors.append(f"{index}: {kind} table is missing")
           if errors:
               sys.exit("\n".join(errors))
           print(f"archive_ok: {len(tracked)} files, {len(files)} Markdown files, "
-                f"{checked} local file links, {snapshots} snapshots, {tags} tags")
+                f"{checked} local file links, {counts['snapshot']} snapshots, "
+                f"{counts['tag']} tags")
           PY

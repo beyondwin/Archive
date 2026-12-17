@@ -33,7 +33,7 @@ AgentLens also has release tags:
 | Last versions of the plan executors, plan runners, and Waygent skill | May–September | `feca2130^:skills/_legacy/` |
 | Plan runner check and cutover scripts | July–September | `feca2130^:scripts/agent/` |
 | All skills before the move to `_legacy` | May–August | `589550d5^:skills/` |
-| Codex plan executor 3.1.0, before its harness was replaced | May–July | `5bccc240^:skills/kws-codex-plan-executor/` |
+| Codex plan executor 3.1.0, before its harness was replaced | July | `5bccc240^:skills/kws-codex-plan-executor/` |
 | `kws-spec-implementation-docs` | May–June | `19d96cf8^:skills/kws-spec-implementation-docs/` |
 | AgentRunway: ran approved plans in isolated worktrees | May | `efd9ea83^:skills/agent-runway/` |
 | KWS Agent Orchestrator, the earlier name of AgentRunway | May | `4f7d529f^:skills/kws-agent-orchestrator/` |
@@ -49,7 +49,7 @@ AgentLens also has release tags:
 | What | Active in 2026 | Snapshot |
 | --- | --- | --- |
 | Design history, incident reports, and migration plans | May–September | `c3dc2af7^:docs/` |
-| Designs and evaluation of the two public skills | August | `e25fd6d0^:docs/` |
+| Designs for both public skills and the `korean-writing-editor` evaluation | August | `e25fd6d0^:docs/` |
 | Codex plan executor plans and designs | May–July | `e02d8a1d^:docs/` |
 | AgentRunway and AgentLens designs, and early notes | May | `8d9b38a5^:docs/` |
 | First document index and inbox | May | `17ff6392^:docs/` |
@@ -78,7 +78,9 @@ git show '5bccc240^:skills/kws-codex-plan-executor/data/pricing-snapshot.json'
 Most commits before October 2026 exist twice. One copy lost its
 `Co-authored-by` lines, and merge `082e6c74` joined both copies. Their files are
 identical. This page uses the copy that ends at `98d30bf6`, which also holds the
-tags. Start a search from that commit, as above, to see each change once.
+tags. Start a search from that commit, as above, to avoid the second copy. Some
+May 2026 commits still appear twice, because that copy has an older merge of the
+same kind.
 
 Keep both copies. Removing one means rewriting a published branch.
 

@@ -33,11 +33,12 @@ needed.
 - Local inline links in tracked `.md` files must point to tracked
   files inside this repository. Ignored and untracked files cannot satisfy a
   link, and local tool notes are not scanned.
-- Use inline links with relative file paths. External HTTP(S) URLs, email
+- Use inline links with relative file paths. Keep each link on one line and
+  without a title. External HTTP(S) URLs, email
   links, heading anchors, reference-style links, and code examples are not
   validated by this file-link check.
-- Every table row in [history.md](history.md) must end with one commit
-  reference that exists in the current branch. Each listed tag must still point
+- Every table row in [history.md](history.md) must match one of its two table
+  headers and end with a commit reference that exists in the current branch. Each listed tag must still point
   to its listed commit.
 
 The history check proves that a reference opens. It does not prove that the
