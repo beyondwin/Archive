@@ -5,8 +5,8 @@ them. Do not copy them back here.
 
 The last column of each table points to a snapshot. `<commit>^:<path>` means the
 path as it was just before that commit, usually because the commit removed,
-moved, or replaced it. A snapshot shows what existed then. It does not mean the
-code is still supported.
+moved, or replaced it. Without `^`, the snapshot is that commit itself. A
+snapshot shows what existed then. It does not mean the code is still supported.
 
 ## Products
 
