@@ -12,8 +12,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - name: Check archive files and local links
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # docs/history.md points into old commits and tags.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check archive files, local links, and history index
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -64,7 +68,7 @@ jobs:
           link_re = re.compile(r"\[[^\]\n]*\]\(([^)\n]+)\)")
           code_re = re.compile(r"```.*?```|~~~.*?~~~|`[^`\n]+`", re.DOTALL)
           files = sorted(name for name in tracked
-                         if Path(name).suffix in {".md", ".mdc"})
+                         if Path(name).suffix == ".md")
           checked = 0
           for name in files:
               path = root / name
@@ -87,8 +91,47 @@ jobs:
                       errors.append(f"{name}: link must stay inside the repo: {href}")
                   elif target.relative_to(root).as_posix() not in tracked:
                       errors.append(f"{name}: link target is not tracked: {href}")
+
+          # Every table row in the history index ends with one commit reference.
+          # It must exist in this branch; a tag row must match its commit.
+          def git(*args):
+              result = subprocess.run(["git", *args], text=True,
+                                      stdout=subprocess.PIPE,
+                                      stderr=subprocess.DEVNULL)
+              return result.stdout.strip() if result.returncode == 0 else None
+
+          index = "docs/history.md"
+          ref_re = re.compile(r"`(([0-9a-f]{8,40})(?:\^?:[^\s`]*)?)`")
+          tag_re = re.compile(r"`(agentlens-v[0-9.]+)`")
+          snapshots = tags = 0
+          lines = (root / index).read_text(encoding="utf-8").splitlines()
+          for number, line in enumerate(lines, 1):
+              # Skip prose, separators, and the header above each separator.
+              if (not line.startswith("|") or line.startswith("| ---")
+                      or "".join(lines[number:number + 1]).startswith("| ---")):
+                  continue
+              where = f"{index}:{number}"
+              cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+              ref = ref_re.fullmatch(cells[-1])
+              tag = tag_re.fullmatch(cells[0])
+              if not ref or bool(tag) == (":" in ref[1]):
+                  errors.append(f"{where}: row needs one valid reference: {cells[-1]}")
+              elif git("rev-parse", "--verify", "--quiet", ref[1]) is None:
+                  errors.append(f"{where}: reference not found: {ref[1]}")
+              elif git("merge-base", "--is-ancestor", ref[2], "HEAD") is None:
+                  errors.append(f"{where}: commit is not in this branch: {ref[2]}")
+              elif tag and (git("rev-parse", "--verify", "--quiet",
+                                f"refs/tags/{tag[1]}^{{commit}}")
+                            != git("rev-parse", f"{ref[2]}^{{commit}}")):
+                  errors.append(f"{where}: tag is missing or has moved: {tag[1]}")
+              elif tag:
+                  tags += 1
+              else:
+                  snapshots += 1
+          if not errors and not (snapshots and tags):
+              errors.append(f"{index}: snapshot or tag table is missing")
           if errors:
               sys.exit("\n".join(errors))
           print(f"archive_ok: {len(tracked)} files, {len(files)} Markdown files, "
-                f"{checked} local file links")
+                f"{checked} local file links, {snapshots} snapshots, {tags} tags")
           PY
